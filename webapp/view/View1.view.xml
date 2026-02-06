@@ -1,0 +1,22 @@
+<mvc:View controllerName="com.bosch.gmaps.controller.View1"
+	xmlns:mvc="sap.ui.core.mvc"
+	xmlns="sap.m"
+	xmlns:html="http://www.w3.org/1999/xhtml">
+	<Page id="page" title="{i18n>title}">
+		<content>
+			<VBox fitContainer="true" justifyContent="Center" alignItems="Center">
+				<HBox fitContainer="true" justifyContent="Center" alignItems="Center">
+					<Input id="bntSearch" class="controls" type="text" placeholder="Search Box"/>
+					<Button id="button" text="search" press="onAfterRendering"/>
+					<Button id="Distance" text="Distance" press="onDistancePress"/>
+				</HBox>
+				<HBox fitContainer="true" justifyContent="Center" alignItems="Center">
+					<Input id="FromDis" placeholder="From" visible="false"/>
+					<Input id="ToDis" placeholder="To" visible="false"/>
+					<Button id="Okay" text="Ok" visible="false" press="onOkayPress"/>
+				</HBox>
+				<HBox id="map_canvas" fitContainer="true" justifyContent="Center" alignItems="Center"></HBox>
+			</VBox>
+		</content>
+	</Page>
+</mvc:View>
