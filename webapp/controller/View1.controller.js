@@ -12,73 +12,117 @@ sap.ui.define([
         },
         onAfterRendering: function () {
             if (!this.initialized) {
-                this.initialized = true;
-                this.geocoder = new google.maps.Geocoder();
-                window.mapOptions = {
-                    center: new google.maps.LatLng(28.5706333, 77.3272147),
-                    zoom: 8,
-                    mapTypeId: google.maps.MapTypeId.ROADMAP
-                };
-                //This is basically for setting the initial position of the map, ie. Setting the coordinates, for the place by default
-                var map = new google.maps.Map(this.getView().byId("map_canvas").getDomRef(), mapOptions);
-                var infowindow = new google.maps.InfoWindow;
-                var geocoder = new google.maps.Geocoder();
-                var marker = new google.maps.Marker({
-                    map: map,
-                });
-                google.maps.event.addListener(map, "click", function (e) {
-                    var lolatitude = e.latLng.lat(); //calculates latitude of the point of click
-                    var lolongitude = e.latLng.lng() //calculates longitude of the point of click
-                    jQuery.sap.require("sap.m.MessageToast");
-                    sap.m.MessageToast.show("Lat" + lolatitude + "\n Lng" + lolongitude);
-                    var latlng = new google.maps.LatLng("latlng", lolatitude, lolongitude);
-                    var text1 = new sap.m.Text({
-                        text: lolatitude
+                // Load Google Maps dynamically if not present (FLP sandbox won’t use index.html)
+                if (typeof window.google === "undefined" || !window.google.maps) {
+                    this._loadGoogleMaps().then(() => {
+                        this._doInit();
+                    }).catch(() => {
+                        MessageToast.show("Failed to load Google Maps API");
                     });
-                    var text2 = new sap.m.Text({
-                        text: lolongitude
-                    });
-                    window.point1 = lolatitude;
-                    window.point2 = lolongitude;
-                    geocodeLatLng(geocoder, map, infowindow, text1, text2);
-                });
-                //This function is for what should happen if a user left clicks on the map
-                function geocodeLatLng(geocoder, map, infowindow, text1, text2) {
-                    var markers = [];
-                    var input1 = text1.mProperties.text;
-                    var input2 = text2.mProperties.text;
-                    var latlng = {
-                        lat: parseFloat(input1),
-                        lng: parseFloat(input2)
-                    };
-                    geocoder.geocode({
-                        'location': latlng
-                    }, function (results, status) {
-                        if (status === google.maps.GeocoderStatus.OK) {
-                            if (results[1]) {
-                                //Here result will consist of many result, but we have to take fist result //itself, since that would be the appropriate one
-                                map.setZoom(11);
-                                function addMarker(location) {
-                                    var marker = new google.maps.Marker({
-                                        position: location,
-                                        map: newmap1
-                                    });
-                                    markers.push(marker); // A marker is added to the point where it was clicked
-                                }
-                                var address1 = results[1].formatted_address;
-                                infowindow.setContent(results[1].formatted_address);
-                                infowindow.open(map, marker);
-                            } else {
-                                window.alert('No results found');
-                            }
-                        } else {
-                            window.alert('Geocoder failed due to: ' + status);
-                        }
-                    });
+                } else {
+                    this._doInit();
                 }
-                ////////////////////Distance//////////////////////
             } else if (this.initialized === true) {
-                this.actSearch()
+                this.actSearch();
+            }
+        },
+        _loadGoogleMaps: function () {
+            const getApiKey = () => new Promise((resolve, reject) => {
+                // Allow setting via a global for local overrides
+                if (window.__GMAPS_API_KEY__) {
+                    resolve(window.__GMAPS_API_KEY__);
+                    return;
+                }
+                try {
+                    const confUrl = sap.ui.require.toUrl("com/bosch/gmaps/conf/config.json");
+                    fetch(confUrl).then(r => r.ok ? r.json() : Promise.reject(new Error("config not found")))
+                        .then(j => {
+                            if (j && j.googleMapsApiKey) { resolve(j.googleMapsApiKey); } else { reject(new Error("API key missing")); }
+                        })
+                        .catch(() => reject(new Error("API key missing")));
+                } catch (e) {
+                    reject(e);
+                }
+            });
+            return new Promise((resolve, reject) => {
+                if (typeof window.google !== "undefined" && window.google.maps) {
+                    resolve();
+                    return;
+                }
+                const scriptId = "google-maps-api";
+                if (document.getElementById(scriptId)) {
+                    const check = () => (typeof window.google !== "undefined" && window.google.maps) ? resolve() : setTimeout(check, 200);
+                    check();
+                    return;
+                }
+                getApiKey().then((key) => {
+                    const isLocal = location.hostname === "localhost" || location.hostname === "127.0.0.1";
+                    const base = isLocal ? "/googlemaps-api" : "https://maps.googleapis.com";
+                    const src = `${base}/maps/api/js?key=${encodeURIComponent(key)}&libraries=places`;
+                    const s = document.createElement('script');
+                    s.id = scriptId;
+                    s.src = src;
+                    s.async = true;
+                    s.defer = true;
+                    s.onload = () => resolve();
+                    s.onerror = () => reject(new Error('Google Maps failed to load'));
+                    document.head.appendChild(s);
+                }).catch(() => {
+                    MessageToast.show("Google Maps API key missing. Add it in conf/config.json");
+                    reject(new Error('Missing API key'));
+                });
+            });
+        },
+        _doInit: function () {
+            this.initialized = true;
+            this.geocoder = new google.maps.Geocoder();
+            window.mapOptions = {
+                center: new google.maps.LatLng(28.5706333, 77.3272147),
+                zoom: 8,
+                mapTypeId: google.maps.MapTypeId.ROADMAP
+            };
+            var map = new google.maps.Map(this.getView().byId("map_canvas").getDomRef(), mapOptions);
+            MessageToast.show("Google Maps initialized");
+            var infowindow = new google.maps.InfoWindow;
+            var geocoder = new google.maps.Geocoder();
+            var marker = new google.maps.Marker({
+                map: map,
+            });
+            google.maps.event.addListener(map, "click", function (e) {
+                var lolatitude = e.latLng.lat();
+                var lolongitude = e.latLng.lng();
+                jQuery.sap.require("sap.m.MessageToast");
+                sap.m.MessageToast.show("Lat" + lolatitude + "\n Lng" + lolongitude);
+                var latlng = new google.maps.LatLng("latlng", lolatitude, lolongitude);
+                var text1 = new sap.m.Text({ text: lolatitude });
+                var text2 = new sap.m.Text({ text: lolongitude });
+                window.point1 = lolatitude;
+                window.point2 = lolongitude;
+                geocodeLatLng(geocoder, map, infowindow, text1, text2);
+            });
+            function geocodeLatLng(geocoder, map, infowindow, text1, text2) {
+                var markers = [];
+                var input1 = text1.mProperties.text;
+                var input2 = text2.mProperties.text;
+                var latlng = { lat: parseFloat(input1), lng: parseFloat(input2) };
+                geocoder.geocode({ 'location': latlng }, function (results, status) {
+                    if (status === google.maps.GeocoderStatus.OK) {
+                        if (results[1]) {
+                            map.setZoom(11);
+                            function addMarker(location) {
+                                var marker = new google.maps.Marker({ position: location, map: newmap1 });
+                                markers.push(marker);
+                            }
+                            var address1 = results[1].formatted_address;
+                            infowindow.setContent(results[1].formatted_address);
+                            infowindow.open(map, marker);
+                        } else {
+                            window.alert('No results found');
+                        }
+                    } else {
+                        window.alert('Geocoder failed due to: ' + status);
+                    }
+                });
             }
         },
         actSearch: function () {

@@ -25,6 +25,12 @@ server:
       configuration:
         flp:
           theme: sap_horizon
+    - name: ui5-middleware-simpleproxy
+      afterMiddleware: compression
+      configuration:
+        mountPath: /googlemaps-api
+        baseUri: https://maps.googleapis.com
+        strictSSL: false
     - name: fiori-tools-proxy
       afterMiddleware: compression
       configuration:
